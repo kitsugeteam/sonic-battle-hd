@@ -528,13 +528,15 @@ class Scene:
             pg.draw.rect(d, C.JAUNE, (q.x, q.y, int(q.w * min(1, jauge)), q.h))
 
     def attente(self, d, t):
-        """Ecran montre pendant qu'une scene est passee."""
-        C.mur(d, self._image('battle/mur.png'), (58, 40, 112), t * 8)
-        C.zone(d, (0, 0, L, H), ((0, 0), (1, 0), (1, 1), (0, 1)), 140)
+        """Pendant qu'une scene est passee : du noir, et en bas a droite trois fleches qui s'allument l'une apres l'autre."""
+        d.fill((0, 0, 0))
         for i in range(3):
-            x = 420 + i * 46
-            pg.draw.polygon(d, C.ENCRE, ((x - 6, 236), (x + 44, 270), (x - 6, 304)))
-            pg.draw.polygon(d, C.JAUNE, ((x, 248), (x + 32, 270), (x, 292)))
+            v = max(0.0, 1 - ((t * 1.6 - i / 4) % 1) * 1.7)          # vient de s'allumer : 1, puis s'eteint
+            c = tuple(round(a + (b - a) * v) for a, b in zip((150, 74, 0), C.JAUNE))
+            if v > .75:
+                c = tuple(round(a + (255 - a) * (v - .75) * 2.4) for a in c)
+            x, y = 806 + i * 40, 486
+            pg.draw.polygon(d, c, ((x, y - 20), (x + 30, y), (x, y + 20)))
 
 
 class Passeur:

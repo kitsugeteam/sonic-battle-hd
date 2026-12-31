@@ -15,7 +15,7 @@
 | | |
 |:---:|:---:|
 | <img src="images/story.png" alt="A story scene with HD portraits" width="420"><br>*Story mode with HD portraits* | <img src="images/fight.png" alt="Sonic against Rouge at Emerald Beach" width="420"><br>*Widescreen fights* |
-| <img src="images/town.png" alt="The town map in widescreen" width="420"><br>*The town map, with a "where to go" reminder* | <img src="images/multiplayer.png" alt="Four players on one screen" width="420"><br>*Up to four players on one screen* |
+| <img src="images/town.png" alt="The town map in widescreen" width="420"><br>*The town map in widescreen* | <img src="images/multiplayer.png" alt="Four players on one screen" width="420"><br>*Up to four players on one screen* |
 
 ## Install
 

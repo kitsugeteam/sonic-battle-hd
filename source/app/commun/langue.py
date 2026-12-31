@@ -97,7 +97,6 @@ EN = {
     "Va à l'atelier chercher la clé": 'Go to the workshop to get the key',
     'Va au Club Rouge': 'Go to Club Rouge',
     "Va au labo d'Eggman, à Night Babylon": "Go to Eggman's lab, in Night Babylon",
-    'OÙ ALLER': 'WHERE TO GO',
     'MISE À JOUR DISPONIBLE': 'UPDATE AVAILABLE',
     'METTRE À JOUR': 'UPDATE NOW',
     'PLUS TARD': 'LATER',

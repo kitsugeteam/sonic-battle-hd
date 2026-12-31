@@ -1,6 +1,6 @@
 """Un combat de Sonic Battle, de 1 a 4 joueurs, sur un seul grand ecran. Les places vides sont tenues par les ordinateurs de la cartouche.
-Tout le monde est toujours visible : une camera commune, donnee aux consoles a la place de celle du jeu ; rien d'autre du combat n'est touche."""
-import struct
+Une camera commune, donnee aux consoles a la place de celle du jeu : a trois ou quatre joueurs, tout le monde est toujours visible ; a un ou deux, elle serre les joueurs et pivote comme celle de la cartouche ; rien d'autre du combat n'est touche."""
+import math, struct
 import pygame as pg
 from commun.advance import texte
 from multi.battle.consoles import Consoles, KO, HAUTEUR, H_ORIGINE
@@ -14,6 +14,7 @@ EQUIPES, CAMPS = 0x3002604, 0x3005268
 FICHE, PAS = 0x1c40, 0xfc                    # un combattant : x, y, hauteur ; +0xbe vie x 256, +0xc2 barre, +0x94 energie
 ANGLE, CX, CY, ZOOM = 0x3001b08, 0x3001b2c, 0x30016c0, 0x3001b04
 ETENDUE = ((4864, 4864), (3328, 3328), (3840, 3840), (3840, 3840), (4864, 4864), (5995, 3072), (3072, 3072), (7936, 1792), (4352, 4352), (4096, 4096))      # demi-largeur et demi-hauteur ou l'on peut marcher, mesurees
+PRES = 512                                   # le zoom de la cartouche en combat
 CJ = ((224, 40, 32), (24, 96, 232), (24, 152, 64), (216, 136, 0)); GRIS = (96, 92, 112)
 
 
@@ -32,7 +33,7 @@ class Combat:
         yield from s.ouvrir(); g = s.g; g.charger(s.menu); s.persos = list(persos); s.nb = len(persos); s.arene, s.ko, s.camps = arene, ko, camps and list(camps); i = 0
         g.ecrire(CACHES, g.p[0].lire(CACHES) | 6); g.ecrire(0x8000000 + KO, ko)
         for j in range(4): g.ecrire(CASES + j, PERSOS.index(persos[j]) if j < s.nb else 10); g.ecrire(CAMPS + j, 2 if camps and j < s.nb and camps[j] != camps[0] else 0)
-        g.ecrire(EQUIPES, int(bool(camps))); g.ecrire(ARENE, arene); g.ecrire(FORCE, force); g.ecrire(REGLE, 0); g.ecrire(NB_KO, 0); s.centre = [0.0, 0.0, 330.0]; s.f = 0; s.depuis = None; s.morts = [0] * 4; s.scores = [0] * 4; s.gagnants = None
+        g.ecrire(EQUIPES, int(bool(camps))); g.ecrire(ARENE, arene); g.ecrire(FORCE, force); g.ecrire(REGLE, 0); g.ecrire(NB_KO, 0); s.centre = [0.0, 0.0, 330.0]; s.angle = 0.0; s.f = 0; s.depuis = None; s.morts = [0] * 4; s.scores = [0] * 4; s.gagnants = None
         for i in range(1500):
             s.viser(); g.trame([{'A'} if i % 40 < 4 and s.ecran != CHOIX else ()] * s.n); yield min(.97, i / 420)
             if s.ecran == CHOIX: break
@@ -48,16 +49,32 @@ class Combat:
         R = [x.bloc(0x3000000) for x in s.g.p]; r = s.ram = R[0]; s.scores = list(r[0x1647:0x164b]); s.ou = [struct.unpack_from('<3h', r, FICHE + PAS * i) for i in range(s.nb)]
         s.vies = [struct.unpack_from('<H', R[s.chez(i)], FICHE + PAS * i + 0xbe)[0] / 256 for i in range(s.nb)]; s.jauges = [(min(100, struct.unpack_from('<H', R[s.chez(i)], FICHE + PAS * i + 0xc2)[0]), R[s.chez(i)][FICHE + PAS * i + 0x94]) for i in range(s.nb)]; s.morts = [m + 1 if v <= 0 else 0 for m, v in zip(s.morts, s.vies)]; s.choisit = [panneau(x.bloc(0x7000000)) for x in s.g.p]
     def viser(s):
-        """Le centre et le recul, amortis : tous les combattants debout dans l'image, l'arene entiere s'il le faut."""
-        x, y, z = s.centre; g = s.g; g.ecrire(ANGLE, 0, 2); g.ecrire(CX, int(x) & 0xffff, 2); g.ecrire(CY, int(y) & 0xffff, 2); g.ecrire(ZOOM, int(z), 2); g.ecrire(HAUTEUR, H_ORIGINE, 2)
+        """Le centre, le recul et l'angle, amortis. Au-dela du zoom de la cartouche (512), c'est la vue qui se rapproche."""
+        x, y, z = s.centre; g = s.g; g.ecrire(ANGLE, int(s.angle) & 0x1fff, 2); g.ecrire(CX, int(x) & 0xffff, 2); g.ecrire(CY, int(y) & 0xffff, 2); g.ecrire(ZOOM, int(min(PRES, z)), 2); g.ecrire(HAUTEUR, H_ORIGINE, 2)
+    def cadres(s):
+        """Qui la camera doit montrer. A un ou deux joueurs : eux seuls (un ordinateur parti loin garde son nom au bord de l'image) ; seul debout, on montre aussi l'adversaire le plus proche."""
+        debout = [i for i in range(s.nb) if s.morts[i] < 60] or list(range(s.nb))
+        if s.n > 2: return debout
+        l = [i for i in debout if i < s.n]
+        if not l: return debout
+        if len(l) == 1:
+            a = s.ou[l[0]]; autres = [i for i in debout if i != l[0] and not (s.camps and s.camps[i] == s.camps[l[0]])]
+            if autres: l.append(min(autres, key=lambda i: math.hypot(s.ou[i][0] - a[0], s.ou[i][1] - a[1])))
+        return l
     def suivre(s):
-        l = [q for q, m in zip(s.ou, s.morts) if m < 60] or s.ou
+        l = [s.ou[i] for i in s.cadres()]; proche = s.n <= 2; angle = 0
         if s.ecran == CHOIX: x, y, z = 0, 0, 330
         else:
-            a, b, c_, d = min(q[0] for q in l), max(q[0] for q in l), min(q[1] - 1.5 * q[2] for q in l), max(q[1] for q in l); x, y = (a + b) / 2, (c_ + d) / 2
-            z = max(210, min(470, 280 * 8192 / max(1, b - a), 108 * 8192 * 2.133 / max(1, d - c_)))
-            y -= 20 * 8192 * 2.133 / z; m = [max(0, e + 500 - v * 8192 / z) for e, v in zip(ETENDUE[s.arene], (190, 100 * 2.133))]; x, y = max(-m[0], min(m[0], x)), max(-m[1] - 1700, min(m[1], y))      # le bord de l'arene reste au bord de l'image
-        q = s.centre; q[0] += (x - q[0]) * .09; q[1] += (y - q[1]) * .09; q[2] += (z - q[2]) * (.10 if z < q[2] else .03)
+            if proche: angle = -(min(q[0] for q in l) + max(q[0] for q in l)) / 16      # regle de la cartouche : un huitieme de la place du heros ; ici, du milieu des joueurs
+            t = s.angle * math.tau / 8192; co, si = math.cos(t), math.sin(t); v = [(x * co - y * si, x * si + y * co, h) for x, y, h in l]
+            a, b, c_, d = min(q[0] for q in v), max(q[0] for q in v), min(q[1] - 1.5 * q[2] for q in v), max(q[1] for q in v); x, y = (a + b) / 2, (c_ + d) / 2
+            z = max(210, min(PRES * 1.14 if proche else 470, 280 * 8192 / max(1, b - a), 108 * 8192 * 2.133 / max(1, d - c_)))
+            y -= 20 * 8192 * 2.133 / z; x, y = x * co + y * si, y * co - x * si
+            m = [max(0, e + 500 - v * 8192 / z) for e, v in zip(ETENDUE[s.arene], (190, 100 * 2.133))]; x, y = max(-m[0], min(m[0], x)), max(-m[1] - 1700, min(m[1], y))      # le bord de l'arene reste au bord de l'image
+            if proche:                       # mais les joueurs passent avant le bord : jamais sous les barres ni hors de l'image
+                u, w, k = x * co - y * si, x * si + y * co, 8192 / z
+                u = max(b - 150 * k, min(a + 150 * k, u)); w = max(d - 90 * 2.133 * k, min(c_ + 42 * 2.133 * k, w)); x, y = u * co + w * si, w * co - u * si
+        q = s.centre; q[0] += (x - q[0]) * .09; q[1] += (y - q[1]) * .09; q[2] += (z - q[2]) * (.10 if z < q[2] else .05 if proche else .03); s.angle += (angle - s.angle) * .09
     def pas(s, touches):
         s.suivre(); s.viser(); fini = s.depuis is not None; s.g.trame([() if fini else set(b) - {'START', 'SELECT'} for b in touches]); s.f += 1; s.lire()
         if not fini and s.ecran not in (CHOIX, INTRO):
@@ -67,9 +84,10 @@ class Combat:
     # ---- l'image
     def point(s, i, W, H):
         """Ou se trouve la tete du combattant i dans l'image."""
-        x, y, z = s.ou[i]; cx, cy, zo = s.vus; k = s.vue.vue * H / 576 / 160; return W / 2 + (x - cx) * zo / 8192 * k, H / 2 + ((y - cy) * zo * 256 / 546 / 8192 - z * zo / 512 / 8 - 40) * k
+        x, y, z = s.ou[i]; cx, cy, zo, t = s.vus; k = s.vue.vue * H / 576 / 160; co, si = math.cos(t * math.tau / 8192), math.sin(t * math.tau / 8192); x, y = (x - cx) * co - (y - cy) * si, (x - cx) * si + (y - cy) * co
+        return W / 2 + x * zo / 8192 * k, H / 2 + (y * zo * 256 / 546 / 8192 - z * zo / 512 / 8 - 40) * k
     def image(s, taille, noms=None):
-        W, H = taille; r = s.ram; s.vus = [struct.unpack_from('<h', r, a - 0x3000000)[0] for a in (CX, CY, ZOOM)]; s.vue.vue = 400; e = s.vue.rendre(taille)
+        W, H = taille; r = s.ram; s.vus = [struct.unpack_from('<h', r, a - 0x3000000)[0] for a in (CX, CY, ZOOM, ANGLE)]; s.vue.vue = round(400 * max(1, s.centre[2] / PRES)); e = s.vue.rendre(taille)
         if e is None: e = pg.Surface(taille, 0, 32); return e
         k = max(1, round(H / 240)); choix = s.ecran == CHOIX
         if choix: s.grille(e, k)

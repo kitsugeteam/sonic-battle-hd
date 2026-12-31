@@ -29,6 +29,7 @@ A_FICHE, PAS_FICHE, A_REGLE_EQUIPES, A_EQUIPES = 0x3001c50, 0xfc, 0x3002604, 0x3
 A_ECRAN, A_LANGUE = 0x3002030, 0x3002187
 CHOIX_COMBAT = (0x8029ba1, 0x8031155, 0x803b53d)      # combat, defi, entrainement : avant le combat
 LANGUES = dict(ja=0, en=1, fr=2, de=3, es=4, it=5)
+FERMETURE, NOIR, OUVERTURE = 12, 45, 18          # scene passee, en images : fondu au noir, duree minimale, fondu d'ouverture
 E_CARTE, E_EMERL, E_GENERIQUE, E_TITRE, E_MODES = 0x8041459, 0x8021f05, 0x803f0c9, 0x803e1b1, 0x8036889
 MENUS = tuple(bytes.fromhex(h) for h in ('001f0b1e031d0b1c', '070f0b170f1f811e', '44004a04cd50031c'))
 
@@ -74,6 +75,8 @@ class Jeu:
         self._scene = Scene(self.emu, self.langue)
         self._scene.aide = self._aide = Aide(self.emu.rom, self.dossier)
         self._acc = Accelere(self.emu, self.pcm)      # dialogues acceleres : bips rapides, musique a sa vitesse
+        self._saut = self._ouvre = 0     # passage d'une scene : images depuis le debut, puis images restantes du fondu d'ouverture
+        self._fini = False
         self._passeur, self._jauge, self._recent, self._t, self._vite, self._n = None, 0.0, 99, 0, 0, 0
         self._regle = False          # langue du joueur donnee au premier ecran titre
         self._recit = None           # vrai dans l'histoire, faux dans les autres modes
@@ -101,6 +104,13 @@ class Jeu:
 
     # ------------------------------------------------------------ une image
     def trame(self, boutons, taille):
+        im = self._trame(boutons, taille)
+        if self._ouvre and not self._passeur:              # retour au jeu apres une scene passee : du noir a l'image
+            self._ouvre -= 1
+            im.fill((round(255 * (1 - self._ouvre / OUVERTURE)),) * 3, special_flags=pg.BLEND_MULT)
+        return im
+
+    def _trame(self, boutons, taille):
         if self._passeur:
             return self._passer_scene(taille)
         boutons, boite, acceleration = self._dialogue(set(boutons))
@@ -146,6 +156,8 @@ class Jeu:
             self._jauge = max(0.0, self._jauge + (1 / 60 if 'START' in boutons else -1 / 25))
             if self._jauge >= 1 and boite:
                 self._jauge, self._passeur = 0.0, Passeur(self._scene, self._hors_dialogue)
+                self._saut, self._fini = 0, False
+                self._depart = self._sortie.copy() if self._sortie else None
                 self.pcm.clear()
                 return boutons, None, False
             acceleration = 'B' in boutons
@@ -183,8 +195,11 @@ class Jeu:
         if self._acc.actif:
             self._acc.rendre()
         self.emu.son = False
-        if self._passeur.avancer():
+        self._saut += 1
+        self._fini = self._fini or self._passeur.avancer()
+        if self._fini and self._saut >= NOIR:              # jamais un simple clignotement, meme pour une scene tres courte
             self._passeur, self._recent, self._avant = None, 99, set()
+            self._depart, self._ouvre = None, OUVERTURE
             self.pcm.clear()
             self.emu.son = True
             self.emu.trame((), True)
@@ -193,7 +208,13 @@ class Jeu:
             self._d = pg.Surface((960, 540), 0, 32)
         self._t += 1 / 60
         self._scene.attente(self._d, self._t)
-        return self._plein(taille)
+        out = self._plein(taille)
+        if self._saut < FERMETURE and self._depart and self._depart.get_size() == out.get_size():     # l'image s'eteint, les fleches arrivent
+            v = round(255 * self._saut / FERMETURE)
+            out.fill((v,) * 3, special_flags=pg.BLEND_MULT)
+            self._depart.fill((round(255 * (1 - 1 / (FERMETURE - self._saut + 1))),) * 3, special_flags=pg.BLEND_MULT)
+            out.blit(self._depart, (0, 0), special_flags=pg.BLEND_ADD)
+        return out
 
 
     def _plein(self, taille):

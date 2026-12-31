@@ -76,7 +76,7 @@ class Principal(Arcade):
             try: s.sons = {k: pg.mixer.Sound(str(ASSETS / f'son/{k}_sa1.wav')) for k in ('move', 'ok', 'non', 'retour')}
             except (pg.error, OSError): noter(traceback.format_exc())
         for i in range(0 if essai else pg.joystick.get_count()): q = pg.joystick.Joystick(i); s.pads[q.get_instance_id()] = q
-        s.k = 0; s.message = ('', '', 0); s.ecran = s.accueil; s.maj = Maj(); s.maj_dite = False
+        s.k = 0; s.message = ('', '', 0); s.ecran = s.accueil; s.maj = Maj(); s.maj_dite = False; s.maj_notee = ''; s.maj_auto = not essai
         if s.o['cherche_maj'] and not essai: s.maj.chercher()
 
     # ---- reglages, son
@@ -217,6 +217,8 @@ class Principal(Arcade):
             d = s.d; k = s.k; a = 1 - (1 - min(1, (s.t - t0) / .3)) ** 3; s.mur(d, s.MENU[k][1])
             for i, (t, _) in enumerate(s.MENU): s.ligne(d, L // 2 - 225 - 15 * (i == k) - (1 - a) * (720 + 140 * i), 111 + i * 84, 450, t, i == k, 66)
             s.avis(d); yield d
+            if s.maj_auto and s.o['cherche_maj']: s.maj.rechercher()
+            if s.maj.etat == 'horsligne' and s.maj.faute != s.maj_notee: s.maj_notee = s.maj.faute; noter('mise a jour : ' + s.maj.faute)
             if s.maj.etat == 'neuve' and not s.maj_dite and s.t - t0 > .5 and not s.tenu: yield from s.mettre_a_jour(); continue
             v = ('DOWN' in s.neuf) - ('UP' in s.neuf)
             if v: s.k = (k + v) % 4; s.joue('move')

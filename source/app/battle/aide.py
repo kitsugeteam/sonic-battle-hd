@@ -1,8 +1,8 @@
-"""Aide « ou aller » du mode histoire : une ligne en haut de la carte, qui defile comme un panneau d'information.
+"""Rappel du mode histoire, sans titre : une ligne en haut de la carte, qui defile comme un panneau d'information.
 
 Le jeu range ses repliques dans une table (6 langues x 2300 messages, dans l'ordre de l'histoire). La
 derniere replique lue dit donc ou l'on en est. Quand elle annonce un trajet, on affiche notre phrase ;
-sinon on rappelle la replique (sans titre). La table DESTINATIONS vient des textes du jeu (numeros = rang anglais)."""
+sinon on rappelle la replique. La table DESTINATIONS vient des textes du jeu (numeros = rang anglais)."""
 import json
 import os
 import struct
@@ -98,28 +98,28 @@ class Aide:
         return ' '.join(s.split())
 
     def phrase(self):
-        """('OÙ ALLER', phrase), (None, derniere replique) ou None."""
+        """La phrase a faire defiler, ou None."""
         if self.dernier is None:               # partie reprise sans replique notee : le repere du jeu
-            return trad('OÙ ALLER'), trad('Cherche le cercle blanc avec la flèche, puis appuie sur A')
+            return trad('Cherche le cercle blanc avec la flèche, puis appuie sur A')
         rang = self.dernier % PAR_LANGUE + ANGLAIS
         for a, b, t in DESTINATIONS:
             if a <= rang <= b:
-                return trad('OÙ ALLER'), trad(t)
+                return trad(t)
         t = self.texte(self.dernier)
-        return (None, t) if t else None
+        return t or None
 
     def dessiner(self, out, rect):
-        """La ligne en haut de la zone de jeu : le titre reste, le texte coulisse lentement et revient en boucle."""
+        """La ligne en haut de la zone de jeu : le texte coulisse lentement et revient en boucle."""
         p = self.phrase()
         if not p:
             return
         x0, y0, W, _ = rect
         k = W / 960
         if (p, W) != self._cle:
-            titre, t = p
+            t = p
             s = pg.Surface((960, 46), pg.SRCALPHA)
             C.zone(s, (0, 0, 960, 42), ((0, 0), (1, 0), (1, .86), (.6, 1), (.3, .9), (0, 1)), 205)
-            gauche = 14 + C.petit(s, titre + (' :' if titre == 'OÙ ALLER' else ':'), 14, 19, C.JAUNE) + 12 if titre else 14
+            gauche = 14
             large = C._police('tahomabd.ttf', 9).size(t)[0] * 2 + 8
             ligne = pg.Surface((large, 46), pg.SRCALPHA)
             C.petit(ligne, t, 2, 19, maxi=large)
