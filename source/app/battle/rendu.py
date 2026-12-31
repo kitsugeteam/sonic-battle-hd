@@ -6,6 +6,7 @@ glissent eux au 1/256 de pixel. On refait ici la projection sans arrondir (somme
 import ctypes as c
 import os
 import struct
+import zlib
 from pathlib import Path
 import pygame as pg
 import hud
@@ -64,15 +65,17 @@ def _taille_ville(reg, vram, pal=None):
     Une tuile toute noire compte pour du vide : la maison de Knuckles (256 de large) en est bordee."""
     c = struct.unpack_from('<H', reg, 14)[0]
     plan, tuiles, pas = (c >> 8 & 31) * 0x800, (c >> 2 & 3) * 0x4000, 64 if c & 128 else 32
-    cle = bytes(vram[plan:plan + 0x2000])
+    sol = bytes(vram[plan:plan + 0x2000])
+    noir = frozenset() if pal is None else frozenset(i for i, (v,) in enumerate(struct.iter_unpack('<H', bytes(pal[:512]))) if not v & 0x7fff)
+    # le plan arrive avant ses tuiles et ses couleurs : une ville mesuree trop tot resterait trop petite, et la vue figee dans un coin
+    cle = zlib.crc32(sol), zlib.crc32(vram[tuiles:tuiles + 0x10000]), noir
     if cle not in _villes:
+        if len(_villes) > 200:
+            _villes.clear()
         large = haut = 30
-        noir = set()
-        if pal is not None:
-            noir = {i for i, (v,) in enumerate(struct.iter_unpack('<H', bytes(pal[:512]))) if not v & 0x7fff}
         pleine = {}
         for q in range(4):
-            for i, (t,) in enumerate(struct.iter_unpack('<H', cle[q * 0x800:(q + 1) * 0x800])):
+            for i, (t,) in enumerate(struct.iter_unpack('<H', sol[q * 0x800:(q + 1) * 0x800])):
                 k = t & 1023 if pas == 64 else t & 0xf3ff
                 if k not in pleine:
                     d = tuiles + (t & 1023) * pas

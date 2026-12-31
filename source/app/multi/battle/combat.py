@@ -85,20 +85,39 @@ class Combat:
         c = [(p, *s.jauges[i], s.scores[i], s.ko if s.ko <= 5 else None, (0 if s.camps[i] == s.camps[0] else 1) if s.camps else i) for i, p in enumerate(s.persos)]
         hud.dessiner(e, (0, 0, *e.get_size()), c)
         for i in range(s.n):
-            if s.choisit[i]: q = s.panneau(i, k); W, H = e.get_size(); e.blit(q, (0 if i % 2 == 0 else W - q.get_width(), 30 * k if i < 2 else H - 32 * k - q.get_height()))
-    def panneau(s, i, k):
-        """Apres un K.O. : les trois attaques et le temps qui reste, pris sur la console du joueur."""
-        o = s.g.p[i].image(); k = max(1, k - 1)
-        if s.choisit[i] == 1: r = pg.Surface((48 * k, 48 * k)); r.fill(CJ[i]); r.blit(pg.transform.scale_by(o.subsurface((0, 56, 44, 44)), k), (2 * k, 2 * k)); return r
-        q = pg.Surface((180, 62)); q.blit(o, (0, 0), (0, 49, 134, 62)); q.blit(o, (134, 0), (190, 49, 46, 62)); r = pg.Surface((184 * k, 66 * k)); r.fill(CJ[i]); r.blit(pg.transform.scale_by(q, k), (2 * k, 2 * k)); return r
+            if s.choisit[i]: q = s.panneau(i, max(1, k - 1)); W, H = e.get_size(); e.blit(q, (0 if i % 2 == 0 else W - q.get_width(), 30 * k if i < 2 else H - 32 * k - q.get_height()))
+    def panneau(s, i, z):
+        """Apres un K.O. : les trois attaques et le temps qui reste, decoupes (l'arene passe derriere les coins arrondis). Le bout plat touche le bord de l'ecran."""
+        droite = i % 2; t = s.onglet(i, z); h = t.get_height(); o = decoupe(s.g.p[i], droite, False); u, v = (144, 192) if droite else (134, 184); l = u + 240 - v
+        q = pg.Surface((l, HP), pg.SRCALPHA); q.blit(o, (0, 0), (0, YP, u, HP)); q.blit(o, (u, 0), (v, YP, 240 - v, HP))
+        g = glisse(s.g.p[i]); w = max(1, round(50 + (l - 50) * (g + 190) / 190) if g > -190 else 240 + g)      # replie, il n'en reste que la petite boite du temps
+        if w < l:
+            p = pg.Surface((w, HP), pg.SRCALPHA)
+            if not droite: p.blit(q, (w - l, 0))                       # il sort par la gauche
+            elif w < 50: p.blit(q, (0, 0), (0, 0, 8, HP)); p.blit(q, (8, 0), (l - 42, 0, 42, HP))
+            else: p.blit(q, (0, 0), (0, 0, w - 42, HP)); p.blit(q, (w - 42, 0), (l - 42, 0, 42, HP))
+            q = p
+        r = pg.Surface((q.get_width() * z, h + q.get_height() * z), pg.SRCALPHA); r.blit(t, (r.get_width() - t.get_width() if droite else 0, 0)); r.blit(pg.transform.scale_by(q, z), (0, h)); return r
+    def onglet(s, i, z):
+        """Le nom du joueur, dans sa couleur, pose sur le panneau."""
+        t = texte(f'JOUEUR {i + 1}', 8 * z, (255, 255, 255), (0, 0, 0)); r = pg.Surface((t.get_width() + 8 * z, t.get_height() + z)); r.fill(CJ[i]); r.blit(t, (4 * z, z)); return r
     def grille(s, e, k):
-        """Avant le combat : le panneau du jeu de chaque joueur, entier."""
-        W, H = e.get_size(); z = max(1, W // 480 + (s.n < 3)); w, h = 236 * z, 64 * z
+        """Avant le combat : le panneau du jeu de chaque joueur. Jusqu'a deux, il traverse l'ecran comme en solo ; a trois ou quatre, chacun le sien contre son bord."""
+        W, H = e.get_size(); seul = s.n <= 2; z = max(1, min(W // 240, round(H / (200 if s.n == 1 else 240)))) if seul else max(1, W // 480)
         for i in range(s.n):
-            x, y = (W // 2, H * (2 * i + 1) // (2 * s.n)) if s.n <= 2 else (W // 4 + i % 2 * W // 2, H // 4 + i // 2 * H // 2); r = pg.Rect(0, 0, w, h); r.center = x, y; q = s.g.p[i].image().subsurface((0, 47, 236, 64)); e.fill(CJ[i], r.inflate(4 * k, 4 * k))
-            if s.choisit[i] == 2: e.blit(pg.transform.scale_by(q, z), r)
-            else: e.fill((0, 0, 0), r); t = texte('PRÊT !', 12 * k, (255, 224, 0), (0, 0, 0)); e.blit(t, t.get_rect(center=r.center))
-            t = texte(f'JOUEUR {i + 1}', 9 * k, (255, 255, 255), (0, 0, 0)); e.blit(t, (r.x + 4 * k, r.y - t.get_height() // 2 - 2 * k))
+            g = s.g.p[i]; droite = not seul and i % 2; y = H * (2 * i + 1) // (2 * s.n) if seul else H // 4 + i // 2 * H // 2; y -= HP * z // 2; pret = s.choisit[i] != 2; F = pg.transform.scale_by(fond(g), z)
+            l = W if seul else 240 * z; x = 0 if seul or not droite else W - l
+            if seul or pret:
+                for u in range(x, x + l, F.get_width()):
+                    if seul or 0 < u - x < l - F.get_width() or (u == x) != bool(droite): e.blit(F, (u, y))
+                if not seul: e.blit(pg.transform.flip(pg.transform.scale_by(fond(g, 64), z), droite, 0), (x if droite else x + l - 16 * z, y))
+            if pret: t = texte('PRÊT !', 12 * z, (255, 224, 0), (0, 0, 0)); e.blit(t, t.get_rect(center=(x + l // 2, y + HP * z // 2)))
+            else:
+                o = decoupe(g, 2 if seul else droite).subsurface((0, YP, 240, HP)); u = (W - 240 * z) // 2 if seul else x
+                if seul and u > 0:       # la barre du titre file jusqu'au bord gauche, comme en solo
+                    e.blit(pg.transform.scale(o.subsurface((0, 6, 1, 16)), (u, 16 * z)), (0, y + 6 * z))
+                e.blit(pg.transform.scale_by(o, z), (u, y))
+            t = s.onglet(i, max(1, z - 1)); e.blit(t, (x + l - t.get_width() if droite else x, y - t.get_height()))
         t = texte('GAUCHE / DROITE : CHANGER      A : VALIDER', 9 * k, (255, 255, 255), (0, 0, 0)); e.blit(t, t.get_rect(midbottom=(W // 2, H - 4 * k)))
     def fermer(s):
         if s.g: s.g.fermer(); s.g = s.menu = None
@@ -107,3 +126,41 @@ class Combat:
 def panneau(oam):
     """Vrai si la console montre le choix des attaques (le fond du panneau : tuile 844 ou 852, palette 14, devant tout)."""
     return hud.a_panneau(struct.unpack_from('<3H', oam, n * 8) for n in range(128))
+
+
+# ---- le panneau des attaques, decoupe : seuls ses lutins sont dessines, sur du vide
+YP, HP = 52, 64                              # sa place dans l'ecran de la cartouche
+CLE = (255, 0, 255)
+VIDE = bytes(96)
+def _lutins(console, oam):
+    s = pg.Surface((240, 160), 0, 32); pal = b'\x1f\x7c' + console.bloc(0x5000000)[2:]
+    rendu._lib.carte(s._pixels_address, 240, 160, VIDE, pal, console.bloc(0x6000000), bytes(oam), 0, 0); s.set_colorkey(CLE); q = pg.Surface((240, 160), pg.SRCALPHA); q.blit(s, (0, 0)); return q
+def glisse(console):
+    """Le panneau entre et sort en glissant : son ecart avec sa place, en points (0 : pose)."""
+    for a, b, t in struct.iter_unpack('<3H2x', console.bloc(0x7000000)):
+        if a & 0x300 != 0x200 and t >> 12 == 14 and t & 1023 == 832 and not t >> 10 & 3: return min(0, (b & 511) - (512 if b & 511 >= 352 else 0) - 194)
+    return 0
+def decoupe(console, bout=0, perso=True):
+    """bout 0 : arrondi a droite, plat a gauche (comme dans le jeu) ; 1 : l'inverse ; 2 : plat des deux cotes."""
+    o, _ = hud.masquer(console.bloc(0x7000000)); o = bytearray(o); g = glisse(console)
+    for n in range(128):
+        a, b, t = struct.unpack_from('<3H', o, n * 8); c = t & 1023 if t >> 12 == 14 else 0
+        if g and not t >> 10 & 3 and not a & 0x100: b = b & 0xfe00 | (b & 511) - g & 511; struct.pack_into('<H', o, n * 8 + 2, b)
+        if not perso and not t >> 10 & 3:        # panneau court : sans la fenetre du personnage
+            if c in (860, 876, 892, 868, 884, 900): t = t & 0xfc00 | (844 if c in (860, 876, 892) else 852); struct.pack_into('<H', o, n * 8 + 4, t)
+            elif c == 924 or not c and t >> 12 != 15: struct.pack_into('<H', o, n * 8, 0x200); continue
+        if t >> 10 & 3 or t & 1023 == 1008: struct.pack_into('<H', o, n * 8, 0x200)
+        elif bout and t >> 12 == 14 and t & 1023 in (908, 916): struct.pack_into('<H', o, n * 8 + 4, t - 64)
+        elif bout == 1 and t >> 12 == 14 and t & 1023 in (844, 852) and b & 511 == 0: struct.pack_into('<2H', o, n * 8 + 2, b | 0x1000, t + 64)
+        elif bout == 1 and c not in (844, 852) and not a & 0x100: struct.pack_into('<H', o, n * 8 + 2, b & 0xfe00 | (b & 511) + 8 & 511)      # tout le contenu laisse voir l'arrondi
+    q = _lutins(console, o)
+    if bout == 1:                            # le fond, sous le contenu decale
+        f, r = fond(console), pg.Surface((240, 160), pg.SRCALPHA)
+        for x in range(16, 240, 16): r.blit(f, (x, YP))
+        r.blit(q, (0, 0)); r.fill((0, 0, 0, 0), (0, YP, 16 - fond(console, 64).get_bounding_rect().right, HP)); return r
+    return q
+def fond(console, bout=0):
+    """Une tranche du fond du panneau, a repeter (bout 64 : son bout arrondi)."""
+    o = bytearray(b'\0\2\0\0\0\0\0\0' * 128); struct.pack_into('<3H', o, 0, 0x8000 | YP, 0x8000, 14 << 12 | 844 + bout); struct.pack_into('<3H', o, 8, 0x8000 | YP + 32, 0x8000, 14 << 12 | 852 + bout)
+    for n in range(0, 1024, 32): struct.pack_into('<h', o, n + 6, 256); struct.pack_into('<h', o, n + 30, 256)
+    return _lutins(console, o).subsurface((0, YP, 16, HP))
