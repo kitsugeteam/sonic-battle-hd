@@ -43,7 +43,7 @@ When a new version is out, the game asks before updating: **Update now** or **La
 
 The cartridge itself runs on [mGBA](https://mgba.io) by endrift and contributors (Mozilla Public License 2.0). Built with Python and [pygame-ce](https://github.com/pygame-community/pygame-ce) (LGPL). Our source code is in the [`source`](source) folder.
 
-AI-assisted, human-directed. AI tools: Claude (Anthropic), with ChatGPT and Codex (OpenAI). Most of the HD story portraits were redrawn with AI.
+AI-assisted, human-directed. AI tools: Claude (Anthropic), with ChatGPT and Codex (OpenAI). The fighters and arenas are the game's original pixel art. Of the 31 HD story portraits, 8 are official SEGA artwork; the other 23 were redrawn with AI, based on the game's own portraits.
 
 Unofficial, free, fan-made project, not affiliated with SEGA. *Sonic Battle* belongs to SEGA.
 
@@ -59,4 +59,4 @@ Unofficial, free, fan-made project, not affiliated with SEGA. *Sonic Battle* bel
 
 Pour passer en français : *Options*, puis *Language*. Le jeu propose lui-même les mises à jour et garde vos parties ; pour vérifier à la main : *Options*, puis *Vérifier maintenant*.
 
-La cartouche tourne grâce à [mGBA](https://mgba.io). Projet de fans, non officiel et gratuit, réalisé avec l'aide de l'IA ; la plupart des portraits HD de l'histoire ont été refaits par IA. *Sonic Battle* appartient à SEGA.
+La cartouche tourne grâce à [mGBA](https://mgba.io). Projet de fans, non officiel et gratuit, réalisé avec l'aide de l'IA. Les combattants et les arènes sont les dessins d'origine du jeu. Sur les 31 portraits HD de l'histoire, 8 sont des illustrations officielles de SEGA ; les 23 autres ont été redessinés par IA d'après ceux du jeu. *Sonic Battle* appartient à SEGA.
