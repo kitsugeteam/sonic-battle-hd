@@ -14,6 +14,7 @@ EQUIPES, CAMPS = 0x3002604, 0x3005268
 FICHE, PAS = 0x1c40, 0xfc                    # un combattant : x, y, hauteur ; +0xbe vie x 256, +0xc2 barre, +0x94 energie
 ANGLE, CX, CY, ZOOM = 0x3001b08, 0x3001b2c, 0x30016c0, 0x3001b04
 ETENDUE = ((4864, 4864), (3328, 3328), (3840, 3840), (3840, 3840), (4864, 4864), (5995, 3072), (3072, 3072), (7936, 1792), (4352, 4352), (4096, 4096))      # demi-largeur et demi-hauteur ou l'on peut marcher, mesurees
+SAUT = 108              # points de la console : tete (44) et saut (64)
 PRES = 512                                   # le zoom de la cartouche en combat
 CJ = ((224, 40, 32), (24, 96, 232), (24, 152, 64), (216, 136, 0)); GRIS = (96, 92, 112)
 
@@ -33,7 +34,7 @@ class Combat:
         yield from s.ouvrir(); g = s.g; g.charger(s.menu); s.persos = list(persos); s.nb = len(persos); s.arene, s.ko, s.camps = arene, ko, camps and list(camps); i = 0
         g.ecrire(CACHES, g.p[0].lire(CACHES) | 6); g.ecrire(0x8000000 + KO, ko)
         for j in range(4): g.ecrire(CASES + j, PERSOS.index(persos[j]) if j < s.nb else 10); g.ecrire(CAMPS + j, 2 if camps and j < s.nb and camps[j] != camps[0] else 0)
-        g.ecrire(EQUIPES, int(bool(camps))); g.ecrire(ARENE, arene); g.ecrire(FORCE, force); g.ecrire(REGLE, 0); g.ecrire(NB_KO, 0); s.centre = [0.0, 0.0, 330.0]; s.angle = 0.0; s.f = 0; s.depuis = None; s.morts = [0] * 4; s.scores = [0] * 4; s.gagnants = None
+        g.ecrire(EQUIPES, int(bool(camps))); g.ecrire(ARENE, arene); g.ecrire(FORCE, force); g.ecrire(REGLE, 0); g.ecrire(NB_KO, 0); s.centre = [0.0, 0.0, 330.0]; s.base = s.centre[:]; s.leve = s.elan = 0.0; s.angle = 0.0; s.f = 0; s.depuis = None; s.morts = [0] * 4; s.scores = [0] * 4; s.gagnants = None
         for i in range(1500):
             s.viser(); g.trame([{'A'} if i % 40 < 4 and s.ecran != CHOIX else ()] * s.n); yield min(.97, i / 420)
             if s.ecran == CHOIX: break
@@ -61,13 +62,19 @@ class Combat:
             if proche: angle = -(min(q[0] for q in l) + max(q[0] for q in l)) / 16      # regle de la cartouche : un huitieme de la place du heros ; ici, du milieu des joueurs
             t = s.angle * math.tau / 8192; co, si = math.cos(t), math.sin(t); v = [(x * co - y * si, x * si + y * co, h) for x, y, h in l]
             a, b, c_, d = min(q[0] for q in v), max(q[0] for q in v), min(q[1] - 1.5 * q[2] for q in v), max(q[1] for q in v); x, y = (a + b) / 2, (c_ + d) / 2
-            z = max(210, min(PRES * 1.14 if proche else 470, 280 * 8192 / max(1, b - a), 108 * 8192 * 2.133 / max(1, d - c_)))
+            z = max(200, min(PRES * 1.14 if proche else 470, 280 * 8192 / max(1, b - a), 100 * 8192 * 2.133 / max(1, d - c_)))
             y -= 20 * 8192 * 2.133 / z; x, y = x * co + y * si, y * co - x * si
             m = [max(0, e + 500 - v * 8192 / z) for e, v in zip(ETENDUE[s.arene], (190, 100 * 2.133))]; x, y = max(-m[0], min(m[0], x)), max(-m[1] - 1700, min(m[1], y))      # le bord de l'arene reste au bord de l'image
-            if proche:                       # mais les joueurs passent avant le bord : jamais sous les barres ni hors de l'image
-                u, w, k = x * co - y * si, x * si + y * co, 8192 / z
-                u = max(b - 150 * k, min(a + 150 * k, u)); w = max(d - 90 * 2.133 * k, min(c_ + 42 * 2.133 * k, w)); x, y = u * co + w * si, w * co - u * si
-        q = s.centre; q[0] += (x - q[0]) * .09; q[1] += (y - q[1]) * .09; q[2] += (z - q[2]) * (.10 if z < q[2] else .05 if proche else .03); s.angle += (angle - s.angle) * .09
+            u, w, k = x * co - y * si, x * si + y * co, 8192 / z; bord = 115.2 * min(1, PRES / z)      # mais les joueurs passent avant le bord : jamais sous les barres ni hors de l'image
+            if proche: u = max(b - 150 * k, min(a + 150 * k, u))
+            w = max(d - (bord - 12) * 2.133 * k, min(min(q[1] for q in v) + (bord - SAUT) * 2.133 * k, w)); x, y = u * co + w * si, w * co - u * si      # la place d'un saut reste libre au-dessus de celui du fond
+        q = s.base; q[0] += (x - q[0]) * .09; q[1] += (y - q[1]) * .09; q[2] += (z - q[2]) * (.10 if z < q[2] else .05 if proche else .03); s.angle += (angle - s.angle) * .09; s.centre[:] = q; s.lever(l)
+    def lever(s, l):
+        """Un joueur projete plus haut qu'un saut : la camera se leve doucement pour garder sa tete visible, sans cacher celui du bas."""
+        if s.ecran == CHOIX: s.leve = s.elan = 0.0; return
+        t = s.angle * math.tau / 8192; co, si = math.cos(t), math.sin(t); u = s.base[2] / 8192 / 2.133; w = (s.base[0] * si + s.base[1] * co) * u; bord = 115.2 * min(1, PRES / s.base[2])
+        p = [(x * si + y * co) * u for x, y, h in l]; but = max(0, min(max(w + 44 - bord + q[2] - y for q, y in zip(l, p)), bord - 5 + w - max(p)))      # points de la console
+        s.elan += max(-.4, min(.8, max(-2, min(4, (but - s.leve) * .15)) - s.elan)); s.leve = max(0.0, s.leve + s.elan); s.centre[0] -= s.leve / u * si; s.centre[1] -= s.leve / u * co
     def pas(s, touches):
         s.suivre(); s.viser(); fini = s.depuis is not None; s.g.trame([() if fini else set(b) - {'START', 'SELECT'} for b in touches]); s.f += 1; s.lire()
         if not fini and s.ecran not in (CHOIX, INTRO):
@@ -78,7 +85,7 @@ class Combat:
     def point(s, i, W, H):
         """Ou se trouve la tete du combattant i dans l'image."""
         x, y, z = s.ou[i]; cx, cy, zo, t = s.vus; k = s.vue.vue * H / 576 / 160; co, si = math.cos(t * math.tau / 8192), math.sin(t * math.tau / 8192); x, y = (x - cx) * co - (y - cy) * si, (x - cx) * si + (y - cy) * co
-        return W / 2 + x * zo / 8192 * k, H / 2 + (y * zo * 256 / 546 / 8192 - z * zo / 512 / 8 - 40) * k
+        return W / 2 + x * zo / 8192 * k, H / 2 + (y * zo * 256 / 546 / 8192 - z - 40) * k      # la console leve d'un point par unite de hauteur, quel que soit le zoom
     def image(s, taille, noms=None):
         W, H = taille; r = s.ram; s.vus = [struct.unpack_from('<h', r, a - 0x3000000)[0] for a in (CX, CY, ZOOM, ANGLE)]; s.vue.vue = round(400 * max(1, s.centre[2] / PRES)); e = s.vue.rendre(taille)
         if e is None: e = pg.Surface(taille, 0, 32); return e

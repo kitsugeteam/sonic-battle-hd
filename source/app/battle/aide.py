@@ -12,7 +12,7 @@ from pathlib import Path
 import pygame as pg
 from commun import comics as C
 from dialogue import LETTRES
-from commun.langue import trad
+from commun.langue import _trad, trad
 
 TABLE, PAR_LANGUE, ANGLAIS, LANGUES = 0xedebb8, 2300, 2300, 6
 
@@ -98,13 +98,13 @@ class Aide:
         return ' '.join(s.split())
 
     def phrase(self):
-        """La phrase a faire defiler, ou None."""
+        """La phrase a faire defiler, ou None. Le nom du bouton est mis au dessin (C.petit), une seule fois : deux fois, A et B de la Switch se croiseraient."""
         if self.dernier is None:               # partie reprise sans replique notee : le repere du jeu
-            return trad('Cherche le cercle blanc avec la flèche, puis appuie sur A')
+            return _trad('Cherche le cercle blanc avec la flèche, puis appuie sur A')
         rang = self.dernier % PAR_LANGUE + ANGLAIS
         for a, b, t in DESTINATIONS:
             if a <= rang <= b:
-                return trad(t)
+                return _trad(t)
         t = self.texte(self.dernier)
         return t or None
 
@@ -120,7 +120,7 @@ class Aide:
             s = pg.Surface((960, 46), pg.SRCALPHA)
             C.zone(s, (0, 0, 960, 42), ((0, 0), (1, 0), (1, .86), (.6, 1), (.3, .9), (0, 1)), 205)
             gauche = 14
-            large = C._police('tahomabd.ttf', 9).size(t)[0] * 2 + 8
+            large = C._police('tahomabd.ttf', 9).size(trad(t))[0] * 2 + 8
             ligne = pg.Surface((large, 46), pg.SRCALPHA)
             C.petit(ligne, t, 2, 19, maxi=large)
             fond = pg.transform.smoothscale(s, (W, round(46 * k)))
