@@ -209,6 +209,9 @@ class Jeu:
         v = self._ville(caches)
         if not v:
             return None
+        for x in (4, CARTE[0] - 5):      # une piece plus petite que l'ecran : l'ancien decor, elargi, plutot que des bandes noires
+            if not any(self._carte.get_at((x, y))[:3] != (0, 0, 0) for y in range(2, CARTE[1], 6)):
+                return None
         jeu, essais, faux = self.emu.image(), 0, 0
         for y in range(5, 160, 13):
             for x in range(4, 240, 17):
@@ -232,6 +235,7 @@ class Jeu:
         if self._acc.actif:
             self._acc.rendre()
         self.emu.son = False
+        self._voie = self._lien = None                     # apres le noir, pas de fondu depuis l'image des fleches
         self._saut += 1
         self._fini = self._fini or self._passeur.avancer()
         if self._fini and self._saut >= NOIR:              # jamais un simple clignotement, meme pour une scene tres courte
