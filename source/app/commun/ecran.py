@@ -4,13 +4,16 @@ from pathlib import Path
 os.environ.setdefault('SDL_RENDER_DRIVER', 'direct3d11')
 import pygame as pg
 from pygame._sdl2.video import Renderer, Texture
+from commun import icone
 P = c.c_void_p
 
 
 class Screen:
     """Affichage par la carte graphique, synchronise avec l'ecran."""
     def __init__(self, full=False):
+        icone.avant()
         self.win = pg.Window('Sonic Battle', (1280, 720), resizable=True)
+        icone.poser()
         self.full = full
         if full:
             self.win.set_fullscreen(True)
