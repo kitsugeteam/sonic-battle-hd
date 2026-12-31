@@ -29,7 +29,10 @@ A_FICHE, PAS_FICHE, A_REGLE_EQUIPES, A_EQUIPES = 0x3001c50, 0xfc, 0x3002604, 0x3
 A_ECRAN, A_LANGUE = 0x3002030, 0x3002187
 CHOIX_COMBAT = (0x8029ba1, 0x8031155, 0x803b53d)      # combat, defi, entrainement : avant le combat
 LANGUES = dict(ja=0, en=1, fr=2, de=3, es=4, it=5)
+RACCORD = 10                                      # images pour passer de la carte au dialogue, et retour
 FERMETURE, NOIR, OUVERTURE = 12, 45, 18          # scene passee, en images : fondu au noir, duree minimale, fondu d'ouverture
+E_ARRIVEE = 0x80412dd                            # la carte se charge et sort du noir
+COULEURS = 0x2001800                              # les couleurs qu'elle aura apres ce fondu
 E_CARTE, E_EMERL, E_GENERIQUE, E_TITRE, E_MODES = 0x8041459, 0x8021f05, 0x803f0c9, 0x803e1b1, 0x8036889
 MENUS = tuple(bytes.fromhex(h) for h in ('001f0b1e031d0b1c', '070f0b170f1f811e', '44004a04cd50031c'))
 
@@ -56,7 +59,8 @@ class Jeu:
         self.hz, self.fps = 65536, 59.7275
         self.emu = self.cam = self._acc = self._passeur = None
         self.stick, self._stick = (0, 0), stick.Stick()
-        self._sortie = self._d = None
+        self._sortie = self._d = self._voie = self._lien = None
+        self._doux, self._rappel = 0, 0.0
 
     # ------------------------------------------------------------ demarrage
     def ouvrir(self):
@@ -92,7 +96,7 @@ class Jeu:
             self.emu.ecrire(A_LANGUE, LANGUES.get(self.langue, 1))
         if ecran in (E_TITRE, E_MODES):
             self._recit = None
-        elif ecran == E_CARTE or self._recent == 0:
+        elif ecran in (E_CARTE, E_ARRIVEE) or self._recent == 0:
             self._recit = True
         elif ecran in CHOIX_COMBAT:
             self._recit = False
@@ -141,8 +145,8 @@ class Jeu:
         if not self.hd:
             return self._brute(taille)
         if boite:
-            return self._compose(taille, boite, acceleration)
-        return self._image(taille)
+            return self._raccorder('dialogue', self._compose, taille, boite, acceleration)
+        return self._raccorder('carte', self._image, taille)
 
     # ------------------------------------------------------------ dialogues de l'histoire
     def _dialogue(self, boutons):
@@ -184,10 +188,43 @@ class Jeu:
         return est_arene(self.emu) or self.emu.bloc(0x4000000)[8:16] in MENUS
 
 
+    def _raccorder(self, voie, dessiner, *a):
+        """Carte et dialogue ont le meme decor, mais pas la meme finesse : l'un se fond dans l'autre en quelques images."""
+        ville = self._ecran == E_CARTE and not est_arene(self.emu)
+        if ville and self._voie not in (None, voie) and self._sortie:
+            self._lien, self._doux = self._sortie.copy(), RACCORD
+        self._voie = voie if ville else None
+        im = dessiner(*a)
+        if self._doux and self._lien and ville and self._lien.get_size() == im.get_size():
+            self._lien.set_alpha(255 * self._doux // (RACCORD + 1))
+            im.blit(self._lien, (0, 0))
+            self._doux -= 1
+        else:
+            self._lien, self._doux = None, 0
+        return im
+
+
+    def _vue_large(self, caches, rects, bulle):
+        """Le decor d'un dialogue ouvert sur la carte : la ville en vue large, au meme endroit. None au moindre doute."""
+        v = self._ville(caches)
+        if not v:
+            return None
+        jeu, essais, faux = self.emu.image(), 0, 0
+        for y in range(5, 160, 13):
+            for x in range(4, 240, 17):
+                if not 0 <= x + v[0] < CARTE[0] or not 0 <= y + v[1] < CARTE[1] or bulle.inflate(4, 4).collidepoint(x, y) or any(r.collidepoint(x, y) for r in rects):
+                    continue
+                essais += 1
+                p, q = self._carte.get_at((x + v[0], y + v[1])), jeu.get_at((x, y))
+                faux += abs(p.r - q.r) + abs(p.g - q.g) + abs(p.b - q.b) > 40
+        return self._carte if essais > 20 and faux <= essais // 10 else None      # le nom du lieu, centre autrement, en fausse quelques-uns
+
+
     def _compose(self, taille, boite, acceleration):
         if self._d is None:
             self._d = pg.Surface((960, 540), 0, 32)
-        self._scene.composer(self._d, boite, self.emu.image(), self._t, self._jauge, acceleration)
+        self._scene.composer(self._d, boite, self.emu.image(), self._t, self._jauge, acceleration,
+                             self._vue_large if self._ecran == E_CARTE and not est_arene(self.emu) else None)
         return self._plein(taille)
 
 
@@ -288,17 +325,29 @@ class Jeu:
             pausehd.dessiner(out, r, self.cam.pause, self.emu.lire(A_LANGUE) == LANGUES['en'])
         if hd is not None and self.cam.hud:
             hud.dessiner(out, r, self._combattants())
-        elif ville:
-            self._aide.dessiner(out, r)
+        if hd is None and ville:                           # le rappel n'arrive qu'une fois la carte sortie du noir, en fondu
+            self._rappel = min(1.0, self._rappel + 1 / 20) if self._ecran == E_CARTE else 0.0
+            haut = pg.Rect(r).clip(out.get_rect())
+            haut.height = min(haut.height, round(46 * w / 960) + 2)
+            dessous = out.subsurface(haut).copy() if self._rappel < 1 else None
+            if self._rappel:
+                self._aide.dessiner(out, r)
+            if dessous and self._rappel:
+                dessous.set_alpha(round(255 * (1 - self._rappel)))
+                out.blit(dessous, haut)
+        else:
+            self._rappel = 0.0
         return out
 
     def _sur_carte(self):
         """Histoire, carte de la ville : elle est dessinee en plus large dans self._carte."""
-        if self._ecran != E_CARTE or est_arene(self.emu):
-            return False
+        return bool(self._ecran in (E_CARTE, E_ARRIVEE) and not est_arene(self.emu) and self._ville())
+
+    def _ville(self, caches=None):
         if not hasattr(self, '_carte'):
             self._carte = pg.Surface(CARTE, 0, 32)
-        return carte(self.emu, self._carte)
+        finale = bytes(self.emu.bloc(0x2000000)[COULEURS - 0x2000000:COULEURS - 0x2000000 + 512]) if self._ecran == E_ARRIVEE else None
+        return carte(self.emu, self._carte, caches, finale)
 
     def _combattants(self):
         """Ce que montrent les quatre blocs, lu en memoire : [(perso, vie, energie, manches, cible, camp)]."""

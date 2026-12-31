@@ -2,7 +2,7 @@
 Le programme telecharge et controle ; « Sonic Battle.exe » remplace les dossiers au redemarrage. Les parties (saves) ne bougent jamais."""
 import hashlib, json, os, shutil, subprocess, threading, time, urllib.error, urllib.request, zipfile
 from commun.dossiers import RACINE
-VERSION = '1.0.6'
+VERSION = '1.0.7'
 API = 'https://api.github.com/repos/kitsugeteam/sonic-battle-hd/releases/latest'
 SOURCE = 'https://github.com/kitsugeteam/sonic-battle-hd/releases/download/'
 PAQUET = 'Sonic-Battle-HD.zip'

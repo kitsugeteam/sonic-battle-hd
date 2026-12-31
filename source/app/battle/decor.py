@@ -70,6 +70,42 @@ class Decor:
             im = self.sprites[cle] = im
         return im
 
+    def devant(self, emu, bulle, portraits):
+        """Pour un dialogue pose sur la carte en vue large : (sprites a cacher de la carte, rectangles des sprites, ceux qui
+        passent devant les portraits en 240x160 ou None)."""
+        v, pal, oam = emu.bloc(0x6000000), emu.bloc(0x5000000), emu.bloc(0x7000000)
+        caches, rects, petits, rang = [], [], [], {}
+        for n in range(128):
+            a, b, t = struct.unpack_from('<3H', oam, n * 8)
+            if a & 0x300 == 0x200 or a >> 14 == 3 or 160 <= (a & 255) < 192:
+                continue
+            w, h = DIMS[a >> 14][b >> 14]
+            x, y = b & 511, a & 255
+            x, y = x - 512 if x >= 256 else x, y - 256 if y >= 160 else y
+            double, pn = 2 if a & 0x300 == 0x300 else 1, t >> 12
+            rects.append(pg.Rect(x, y, w * double, h * double))
+            if pn in portraits and w >= 32 and h >= 32:
+                rang[pn] = min(rang.get(pn, (9, 999)), (t >> 10 & 3, n))
+                caches.append(n)
+            elif w == h == 32 and (t & 1023 == 0 and y == 88 or pn == 8 and 400 <= t & 1023 < 480) or w <= 16 and h <= 16 and y >= bulle.bottom - 20:
+                caches.append(n)
+            elif not a & 0x2c00:
+                petits.append((n, a, b, t, x, y, w, h))
+        dessus, limite = None, min(rang.values(), default=(-1, 0))
+        for n, a, b, t, x, y, w, h in reversed(petits):
+            if (t >> 10 & 3, n) < limite:
+                d = 0x10000 + (t & 1023) * 32
+                im = self._sprite(bytes(v[d:d + w * h // 2]), bytes(pal[0x200 + (t >> 12) * 32:0x220 + (t >> 12) * 32]), w, h)
+                if not a & 0x100:
+                    im = pg.transform.flip(im, bool(b & 0x1000), bool(b & 0x2000))
+                if dessus is None:
+                    dessus = pg.Surface((240, 160), 0, 32)
+                    dessus.fill((255, 0, 255))
+                    dessus.set_colorkey((255, 0, 255))
+                dessus.blit(im, (x, y))
+                caches.append(n)
+        return caches, rects, dessus
+
     def image(self, emu, jeu, sombre, bulle, portraits):
         """(fond, dessus) en 240x160, sans bulle ni portraits, ou None. dessus : les sprites places devant les
         portraits (OUI / NON, emotes), ou None. portraits : numeros de palette des portraits."""

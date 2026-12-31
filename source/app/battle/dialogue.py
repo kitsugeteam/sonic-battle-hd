@@ -311,8 +311,9 @@ class Scene:
         return clair, (sum(1 for p in pts if p < .55 * m) if m > 24 else 0)
 
     # ------------------------------------------------------------ dessin
-    def composer(self, d, boite, image_jeu, t, jauge, acceleration):
-        """Dessine la scene sur d (960x540). image_jeu : l'ecran 240x160 d'origine."""
+    def composer(self, d, boite, image_jeu, t, jauge, acceleration, large=None):
+        """Dessine la scene sur d (960x540). image_jeu : l'ecran 240x160 d'origine. large(caches, rects, bulle) : sur la carte de la
+        ville, la meme vue large qu'avant le dialogue, sans les portraits ; None si elle n'est pas possible."""
         if not 0 <= t - self.vu < 1.0:
             self.pixel.clear()      # nouvelle scene
             self._noir_n, self._noir_fondu = 99, False
@@ -370,17 +371,31 @@ class Scene:
                 d.blit(q, (x, y))
             r = pg.Rect(70, 372, 820, 112)     # en bas, meme sans personne : comme la cartouche
         else:        # decor visible derriere : redessine sans les portraits (poses en grand), sinon image du jeu
-            cle = self._cle(boite, sombre, portraits)
-            if cle != self.plan_cle:
+            vue = None
+            if large:
+                caches, rects, dessus = self.decor.devant(self.emu, boite, self.palettes)
+                vue = large(caches, rects, boite)
+            cle = None if vue else self._cle(boite, sombre, portraits)
+            if not vue and cle != self.plan_cle:
                 self.plan_ok = self._decor(image_jeu, boite, sombre, portraits)
                 # couches pas encore toutes pretes : on reessaie a l'image suivante
                 self.plan_cle = None if self.decor.en_cours else cle
-            d.blit(self.plan, (75, 0))
+            if vue:
+                pg.transform.smoothscale(vue, (L, H), d)
+                self._poser(d, portraits, dessus, sombre, 75)
+                self.plan_cle, self.plan_ok = None, True
+            else:
+                d.blit(self.plan, (75, 0))
             fond = self.plan_ok
             # plus de bandes noires : le decor (sans les portraits) se prolonge en miroir sur les cotes
             src = self.fond_grand if fond else self.plan
-            d.blit(pg.transform.flip(src.subsurface((0, 0, 75, H)), True, False), (0, 0))
-            d.blit(pg.transform.flip(src.subsurface((735, 0, 75, H)), True, False), (885, 0))
+            if not vue:
+                d.blit(pg.transform.flip(src.subsurface((0, 0, 75, H)), True, False), (0, 0))
+                d.blit(pg.transform.flip(src.subsurface((735, 0, 75, H)), True, False), (885, 0))
+            if not fond:                     # image brute du jeu : jamais un bout de sa bulle dans les cotes
+                y = max(1, min(H - 1, int(boite.y * 3.375) - 8))
+                for x in (0, 885):
+                    pg.transform.smoothscale(d.subsurface((x, max(0, y - 24), 75, min(y, 24))).copy(), (75, H - y), d.subsurface((x, y, 75, H - y)))
             r = pg.Rect(75 + boite.x * 3.375, boite.y * 3.375, boite.w * 3.375, boite.h * 3.375).inflate(6, 6).clip((0, 0, L, H))
             r.height = min(r.height, max(100, 490 - r.top))      # meme haut que dans le jeu, au-dessus des rappels
             if not fond:
@@ -391,6 +406,8 @@ class Scene:
                 pointe = None
         if noir:
             r.y += int((boite.y - 112) * 3.375) if boite.y > 120 else 0     # elle glisse comme dans le jeu
+        if boite.y > 112 and self.rappels:       # elle entre ou sort : rien ne depasse sur les rappels du bas
+            d.set_clip((0, 0, L, 494))
         self._bulle(d, r, pointe if portraits else None, sens)
         if lignes is None:     # kana ou signe inconnu : le texte d'origine, agrandi net
             zone = boite.inflate(-16, -12).clip(image_jeu.get_rect())
@@ -399,11 +416,13 @@ class Scene:
                 q = pg.transform.scale_by(image_jeu.subsurface(zone), k)
                 d.blit(q, q.get_rect(center=r.center))
         else:
-            self._ecrire(d, r, lignes)
+            if boite.y <= 124 or not self.rappels:
+                self._ecrire(d, r, lignes)
             if self.depuis > 12 and any(lignes):
                 x, y = r.right - 34, r.bottom - 26 + int(abs((t * 3) % 2 - 1) * 4)
                 pg.draw.polygon(d, C.ENCRE, ((x - 3, y - 3), (x + 21, y - 3), (x + 9, y + 13)))
                 pg.draw.polygon(d, C.BLEU, ((x, y - 1), (x + 18, y - 1), (x + 9, y + 10)))
+        d.set_clip(None)
         if sombre:
             v = pg.Surface(r.size)
             v.set_alpha(int(255 * sombre))
@@ -448,6 +467,12 @@ class Scene:
             self.fond_points = points
             pg.transform.smoothscale(fond.convert(self.fond_grand), (810, 540), self.fond_grand)   # leger flou
         plan.blit(self.fond_grand, (0, 0))
+        self._poser(plan, portraits, dessus, sombre)
+        return True
+
+    @staticmethod
+    def _poser(plan, portraits, dessus, sombre, x0=0):
+        """Les portraits, puis ce qui passe devant eux."""
         for cx, cy, im, ex, ey in portraits:
             w, h = int(im.get_width() * ex * .844), int(im.get_height() * ey * .844)
             if w < 2 or h < 2:
@@ -459,10 +484,9 @@ class Scene:
                     q.fill((*[int(255 * (1 - sombre))] * 3, 255), special_flags=pg.BLEND_RGBA_MULT)
                 return q, im
             q = C.garde(('pose', id(im), w, h, sombre), pose)[0]
-            plan.blit(q, (int(cx * 3.375 - w / 2), int(cy * 3.375 - h / 2)))
+            plan.blit(q, (x0 + int(cx * 3.375 - w / 2), int(cy * 3.375 - h / 2)))
         if dessus:
-            plan.blit(pg.transform.scale(dessus, (810, 540)), (0, 0))
-        return True
+            plan.blit(pg.transform.scale(dessus, (810, 540)), (x0, 0))
 
     def _image(self, nom):
         if self.fond is None:

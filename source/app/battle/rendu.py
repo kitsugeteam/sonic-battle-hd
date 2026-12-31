@@ -56,7 +56,7 @@ def cotes(out, r):
         out.fill((170, 170, 170), (ou, y, large, h), special_flags=pg.BLEND_MULT)
 
 
-_villes = {}
+_villes, _claires = {}, {}
 _voile = None
 
 
@@ -68,10 +68,15 @@ def _taille_ville(reg, vram, pal=None):
     sol = bytes(vram[plan:plan + 0x2000])
     noir = frozenset() if pal is None else frozenset(i for i, (v,) in enumerate(struct.iter_unpack('<H', bytes(pal[:512]))) if not v & 0x7fff)
     # le plan arrive avant ses tuiles et ses couleurs : une ville mesuree trop tot resterait trop petite, et la vue figee dans un coin
-    cle = zlib.crc32(sol), zlib.crc32(vram[tuiles:tuiles + 1024 * pas]), noir
+    base = zlib.crc32(sol)
+    lum = sum(pal[:512]) if pal is not None else 0
+    if lum < _claires.get(base, (0,))[0]:          # la ville s'assombrit (fondu) : elle garde sa taille, la vue ne saute pas
+        return _claires[base][1]
+    cle = base, zlib.crc32(vram[tuiles:tuiles + 1024 * pas]), noir
     if cle not in _villes:
         if len(_villes) > 200:
             _villes.clear()
+            _claires.clear()
         large = haut = 30
         pleine = {}
         for q in range(4):
@@ -87,28 +92,39 @@ def _taille_ville(reg, vram, pal=None):
                 if pleine[k]:
                     large, haut = max(large, (q & 1) * 32 + i % 32 + 1), max(haut, (q >> 1) * 32 + i // 32 + 1)
         _villes[cle] = large * 8, haut * 8
+    if pal is not None:
+        _claires[base] = lum, _villes[cle]
     return _villes[cle]
 
 
-def carte(emu, surface):
+def carte(emu, surface, caches=None, finale=None):
     """Carte de la ville en vue elargie dans surface (CARTE), sans jamais sortir de la ville.
-    Faux si l'ecran n'est pas la carte nue (menu, choix, texte sur BG0) : le jeu tel quel."""
+    Faux si l'ecran n'est pas la carte nue (menu, choix, texte sur BG0) : le jeu tel quel.
+    caches : numeros des sprites a ne pas montrer ; donne pendant un dialogue, dont la bulle (BG0) est redessinee a part.
+    finale : pendant l'arrivee, les couleurs que la carte aura apres son fondu (pour la mesurer des la premiere image).
+    Rend sinon (camx - vx, camy - vy) : ou commence la vue du jeu dans la surface, au signe pres."""
     reg = emu.bloc(0x4000000)
     if reg[0] & 7 or any(struct.unpack_from('<H', reg, 8 + 2 * b)[0] >> 14 != 3 for b in (1, 2, 3)):
         return False
-    if reg[1] & 1 and _texte_devant(emu, reg):
+    if caches is None and reg[1] & 1 and _texte_devant(emu, reg):
         return False
     W, H = surface.get_size()
     vx, vy = (v & 511 for v in struct.unpack_from('<2H', reg, 20))
     pal = emu.bloc(0x5000000)
-    LV, HV = _taille_ville(reg, emu.bloc(0x6000000), pal)
+    LV, HV = _taille_ville(reg, emu.bloc(0x6000000), finale or pal)
     # carte plus petite que la vue (interieurs : 256 de large) : centree, bords noirs
     camx = (LV - W) // 2 if LV < W else max(0, min(LV - W, vx + 120 - W // 2))
     camy = (HV - H) // 2 if HV < H else max(0, min(HV - H, vy + 80 - H // 2))
     oam = bytearray(emu.bloc(0x7000000))
-    plein = bytes(oam)
+    for n in caches or ():
+        oam[n * 8:n * 8 + 2] = b'\xa0\x02'
     eva = min(16, reg[0x52] & 31)
     noms = [n for n in range(0, 1024, 8) if oam[n + 1] & 0x0c == 0x04 and oam[n + 1] & 0x03 != 0x02]
+    for n in noms:             # un sprite transparent est centre comme un nom de lieu ; les personnages, eux, apparaissent a leur place
+        t = oam[n + 4] | oam[n + 5] << 8
+        if t & 1023 < 400 or t >> 10 & 3 == 3:
+            oam[n + 1] &= 0xf3
+    plein = bytes(oam)
     if eva < 16:               # noms de lieu : le jeu les efface par transparence, les lutins restent en memoire
         for n in noms:
             oam[n:n + 2] = b'\xa0\x02'
@@ -122,14 +138,16 @@ def carte(emu, surface):
         _voile.set_alpha(eva * 255 // 16)
         surface.blit(_voile, (0, 0))
     cnt, y = struct.unpack_from('<H', reg, 0x50)[0], min(16, reg[0x54] & 31)      # fondus du jeu
-    if cnt >> 6 & 3 == 3:
+    if caches is not None and not cnt & 0x0e:      # dialogue : ce fondu ne vise que les portraits
+        pass
+    elif cnt >> 6 & 3 == 3:
         surface.fill((255 * (16 - y) // 16,) * 3, special_flags=pg.BLEND_MULT)
     elif cnt >> 6 & 3 == 2:
         surface.fill((255 * y // 16,) * 3, special_flags=pg.BLEND_ADD)
     for bord in ((0, 0, -camx, H), (LV - camx, 0, W - LV + camx, H), (0, 0, W, -camy), (0, HV - camy, W, H - HV + camy)):
         if bord[2] > 0 and bord[3] > 0:
             surface.fill(0, bord)
-    return True
+    return vx - camx, vy - camy
 
 
 import pausehd
