@@ -1,5 +1,5 @@
 """Un combat de Sonic Battle, de 1 a 4 joueurs, sur un seul grand ecran. Les places vides sont tenues par les ordinateurs de la cartouche.
-Une camera commune, donnee aux consoles a la place de celle du jeu : a trois ou quatre joueurs, tout le monde est toujours visible ; a un ou deux, elle serre les joueurs et pivote comme celle de la cartouche ; rien d'autre du combat n'est touche."""
+Une camera commune, donnee aux consoles a la place de celle du jeu : tout le monde est toujours visible, ordinateurs compris ; en duel, elle se rapproche et pivote comme celle de la cartouche ; rien d'autre du combat n'est touche."""
 import math, struct
 import pygame as pg
 from commun.advance import texte
@@ -52,17 +52,10 @@ class Combat:
         """Le centre, le recul et l'angle, amortis. Au-dela du zoom de la cartouche (512), c'est la vue qui se rapproche."""
         x, y, z = s.centre; g = s.g; g.ecrire(ANGLE, int(s.angle) & 0x1fff, 2); g.ecrire(CX, int(x) & 0xffff, 2); g.ecrire(CY, int(y) & 0xffff, 2); g.ecrire(ZOOM, int(min(PRES, z)), 2); g.ecrire(HAUTEUR, H_ORIGINE, 2)
     def cadres(s):
-        """Qui la camera doit montrer. A un ou deux joueurs : eux seuls (un ordinateur parti loin garde son nom au bord de l'image) ; seul debout, on montre aussi l'adversaire le plus proche."""
-        debout = [i for i in range(s.nb) if s.morts[i] < 60] or list(range(s.nb))
-        if s.n > 2: return debout
-        l = [i for i in debout if i < s.n]
-        if not l: return debout
-        if len(l) == 1:
-            a = s.ou[l[0]]; autres = [i for i in debout if i != l[0] and not (s.camps and s.camps[i] == s.camps[l[0]])]
-            if autres: l.append(min(autres, key=lambda i: math.hypot(s.ou[i][0] - a[0], s.ou[i][1] - a[1])))
-        return l
+        """Qui la camera doit montrer : tous les combattants debout, ordinateurs compris."""
+        return [i for i in range(s.nb) if s.morts[i] < 60] or list(range(s.nb))
     def suivre(s):
-        l = [s.ou[i] for i in s.cadres()]; proche = s.n <= 2; angle = 0
+        l = [s.ou[i] for i in s.cadres()]; proche = s.nb <= 2; angle = 0
         if s.ecran == CHOIX: x, y, z = 0, 0, 330
         else:
             if proche: angle = -(min(q[0] for q in l) + max(q[0] for q in l)) / 16      # regle de la cartouche : un huitieme de la place du heros ; ici, du milieu des joueurs

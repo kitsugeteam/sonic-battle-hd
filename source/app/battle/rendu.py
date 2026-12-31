@@ -68,7 +68,7 @@ def _taille_ville(reg, vram, pal=None):
     sol = bytes(vram[plan:plan + 0x2000])
     noir = frozenset() if pal is None else frozenset(i for i, (v,) in enumerate(struct.iter_unpack('<H', bytes(pal[:512]))) if not v & 0x7fff)
     # le plan arrive avant ses tuiles et ses couleurs : une ville mesuree trop tot resterait trop petite, et la vue figee dans un coin
-    cle = zlib.crc32(sol), zlib.crc32(vram[tuiles:tuiles + 0x10000]), noir
+    cle = zlib.crc32(sol), zlib.crc32(vram[tuiles:tuiles + 1024 * pas]), noir
     if cle not in _villes:
         if len(_villes) > 200:
             _villes.clear()
