@@ -8,7 +8,7 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI))
 import pygame as pg
-from commun import boutons, comics as C, langue, options, roms
+from commun import boutons, comics as C, installe, langue, options, roms
 from commun.maj import VERSION, Maj
 from commun.arcade import Arcade
 from commun.boutons import MANETTE
@@ -76,7 +76,7 @@ class Principal(Arcade):
             try: s.sons = {k: pg.mixer.Sound(str(ASSETS / f'son/{k}_sa1.wav')) for k in ('move', 'ok', 'non', 'retour')}
             except (pg.error, OSError): noter(traceback.format_exc())
         for i in range(0 if essai else pg.joystick.get_count()): q = pg.joystick.Joystick(i); s.pads[q.get_instance_id()] = q
-        s.k = 0; s.message = ('', '', 0); s.ecran = s.accueil; s.maj = Maj(); s.maj_dite = False; s.maj_notee = ''; s.maj_auto = not essai
+        s.k = 0; s.message = ('', '', 0); s.ecran = s.accueil if s.o['installe'] else s.installation; s.maj = Maj(); s.maj_dite = False; s.maj_notee = ''; s.maj_auto = not essai
         if s.o['cherche_maj'] and not essai: s.maj.chercher()
 
     # ---- reglages, son
@@ -267,6 +267,53 @@ class Principal(Arcade):
         elif s.maj.etat == 'ajour': s.dire('LE JEU EST À JOUR', f'VERSION {VERSION}')
         else: noter('mise a jour : ' + s.maj.faute); s.dire('GITHUB NE RÉPOND PAS', 'VÉRIFIE TA CONNEXION INTERNET')
 
+    # ---- installation : le dossier et le raccourci, a la premiere ouverture puis depuis les options
+    def installation(s, retour=None):
+        s.fond_musical('arcade_battle'); k = 2; bur = True; faute = None; o = s.o; d2 = installe.RACINE if retour else installe.propose()
+        def fini(): o['installe'] = True; s.garder(); s.ecran = retour or s.accueil
+        while not s.fin:
+            d = s.d; ici = installe.ici(d2); s.mur(d, C.ROUGE if faute else C.VIOLET); s.grand(d, 'tails', 800, H - 30); C.zone(d, (24, 78, 660, 176), force=160)
+            C.titre(d, faute[0] if faute else 'DOSSIER DU JEU', 60, 112, 14, JAUNE, maxi=590); C.petit(d, str(d2), 60, 154, BLANC, maxi=590)
+            for i, t in enumerate((faute[1],) if faute else ('LE JEU RESTE DANS CE DOSSIER.',) if ici else ('TES PARTIES ET TES RÉGLAGES SUIVENT LE JEU.', "ENSUITE, TU POURRAS EFFACER L'ANCIEN DOSSIER.")): C.petit(d, t, 60, 192 + 30 * i, BLANC, n=10, maxi=590)
+            s.ligne(d, 60, 276, 560, 'CHANGER DE DOSSIER', k == 0, 57); s.ligne(d, 60, 346, 560, 'RACCOURCI SUR LE BUREAU', k == 1, 57, valeur='OUI' if bur else 'NON'); s.ligne(d, 60, 416, 560, 'VALIDER' if ici else 'INSTALLER', k == 2, 57)
+            C.entete(d, 'INSTALLATION', 'SONIC BATTLE'); C.bas(d, ('A', 'CHOISIR'), ('B', 'RETOUR' if retour else 'PAS MAINTENANT')); yield d
+            v = ('DOWN' in s.neuf) - ('UP' in s.neuf)
+            if v: k = (k + v) % 3; s.joue('move')
+            elif s.neuf & NON: s.joue('retour'); fini(); return
+            elif k == 1 and s.neuf & (OK | {'LEFT', 'RIGHT'}): bur = not bur; s.joue('move')
+            elif not s.neuf & OK: continue
+            elif k == 0:
+                s.joue('ok'); f = s.demander(installe.choisir_dossier); s.tenu = {'A', 'START', 'B', 'PAUSE'}; faute = None
+                if f:
+                    d2 = installe.vise(f)
+                    try: installe.verifier(d2)
+                    except installe.Refus as e: faute = e.args; s.joue('non')
+            else:
+                s.joue('ok'); faute = yield from s.installer(d2, bur)
+                if faute: s.joue('non'); continue
+                if not s.fin: fini()
+                return
+    def installer(s, d2, bur):
+        """Rend None si tout va bien, sinon deux lignes d'explication."""
+        def lien():
+            try: installe.raccourci(d2); return True
+            except (OSError, ValueError): noter(traceback.format_exc()); return False
+        if installe.ici(d2):
+            if bur and not lien(): return "LE RACCOURCI N'A PAS PU ÊTRE CRÉÉ", ''
+            if bur: s.dire('RACCOURCI CRÉÉ SUR LE BUREAU')
+            return None
+        try:
+            n = 0
+            for part in installe.copier(d2, s.o):
+                n += 1
+                if n % 8 == 0:
+                    d = s.d; s.mur(d, C.VIOLET); C.titre(d, 'INSTALLATION EN COURS', L // 2, 230, 16, BLANC, 'c'); pg.draw.rect(d, (30, 30, 34), (228, 280, 504, 34)); pg.draw.rect(d, JAUNE, (232, 284, int(496 * part), 26)); yield d
+                    if s.fin: return None                      # fenetre fermee : la copie provisoire s'efface
+            if bur: lien()
+            installe.lancer(d2, '--wait', str(os.getpid())); s.o['ailleurs'] = str(d2); s.garder(); s.fin = True
+        except installe.Refus as e: noter(traceback.format_exc()); return e.args
+        except OSError: noter(traceback.format_exc()); return "L'INSTALLATION A ÉCHOUÉ", "RIEN N'A CHANGÉ. LE JEU RESTE ICI."
+
     # ---- la cartouche du joueur
     def cartouche(s, retour=None):
         """Demande le fichier, le verifie, dit clairement ce qui ne va pas."""
@@ -291,11 +338,11 @@ class Principal(Arcade):
                     s.o['rom'] = str(Path(f)); s.garder(); s.joue('ok'); t = s.t
                     while s.t - t < .1 and not s.fin: yield d
                     s.ecran = retour or s.accueil; return
-    def demander(s):
+    def demander(s, boite=None):
         plein = s.scr.full
         if plein: s.scr.toggle()                               # la boite de Windows passerait derriere le plein ecran
         pg.mouse.set_visible(True)
-        try: return choisir_fichier(__import__('ctypes').windll.user32.GetForegroundWindow())
+        try: return (boite or choisir_fichier)(__import__('ctypes').windll.user32.GetForegroundWindow())
         except OSError: noter(traceback.format_exc()); return ''
         finally:
             if plein: s.scr.toggle()
@@ -307,11 +354,11 @@ class Principal(Arcade):
         while not s.fin:
             try: roms.charger(); cart = 'TROUVÉE'
             except roms.Refus: cart = 'À CHOISIR'
-            R = (('GRAPHISMES HD', 'OUI' if o['hd'] else 'NON'), ('PLEIN ÉCRAN', 'OUI' if s.scr.full else 'NON'), ('VOLUME', str(o['volume'])), ('LANGUE', LANGUES[o['langue']]), ('DESSIN DES BOUTONS', st[o['boutons']]), ('CHANGER LES BOUTONS', 'OUVRIR'), ('CARTOUCHE', cart), ('CHERCHER LES MISES À JOUR', 'OUI' if o['cherche_maj'] else 'NON'), ('VÉRIFIER MAINTENANT', f'VERSION {VERSION}'))
+            R = (('GRAPHISMES HD', 'OUI' if o['hd'] else 'NON'), ('PLEIN ÉCRAN', 'OUI' if s.scr.full else 'NON'), ('VOLUME', str(o['volume'])), ('LANGUE', LANGUES[o['langue']]), ('DESSIN DES BOUTONS', st[o['boutons']]), ('CHANGER LES BOUTONS', 'OUVRIR'), ('CARTOUCHE', cart), ('CHERCHER LES MISES À JOUR', 'OUI' if o['cherche_maj'] else 'NON'), ('VÉRIFIER MAINTENANT', f'VERSION {VERSION}'), ('INSTALLER, RACCOURCI', 'OUVRIR'))
             d = s.d; s.mur(d, C.VIOLET); s.grand(d, 'emerl', 800, H - 30, True)
             for i, (t, v) in enumerate(R):
-                s.ligne(d, 36, 69 + i * 46, 585, t, i == k, 42, valeur=v)
-                if i == k and (i < 5 or i == 7): C.eclair(d, 372, 90 + i * 46, True); C.eclair(d, 606, 90 + i * 46, False)
+                s.ligne(d, 36, 66 + i * 42, 585, t, i == k, 39, valeur=v)
+                if i == k and (i < 5 or i == 7): C.eclair(d, 372, 85 + i * 42, True); C.eclair(d, 606, 85 + i * 42, False)
             C.entete(d, 'OPTIONS', 'SONIC BATTLE'); C.bas(d, ('A', 'CHANGER'), ('B', 'RETOUR')); s.avis(d); yield d
             v = ('DOWN' in s.neuf) - ('UP' in s.neuf); w = ('RIGHT' in s.neuf) - ('LEFT' in s.neuf) or bool(s.neuf & OK)
             if v: k = (k + v) % len(R); s.joue('move')
@@ -322,6 +369,8 @@ class Principal(Arcade):
                 if s.neuf & OK: s.joue('ok'); s.ecran = lambda: s.cartouche(s.options); return
             elif w and k == 8:
                 if s.neuf & OK: s.joue('ok'); yield from s.verifier_maj()
+            elif w and k == 9:
+                if s.neuf & OK: s.joue('ok'); s.ecran = lambda: s.installation(s.options); return
             elif w:
                 if k == 7: o['cherche_maj'] = not o['cherche_maj']
                 if k == 0: o['hd'] = not o['hd']
@@ -436,7 +485,9 @@ class Principal(Arcade):
 
 if __name__ == '__main__':
     os.chdir(ICI)
-    try: Principal().tourner()
+    try:
+        if installe.suivre(options.charger()): raise SystemExit
+        Principal().tourner()
     except Exception:
         noter(traceback.format_exc())
         __import__('ctypes').windll.user32.MessageBoxW(None, "Sonic Battle had to stop.\nDetails are in saves\\errors.txt.", 'Sonic Battle', 0x10)

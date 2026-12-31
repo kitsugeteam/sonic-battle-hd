@@ -19,7 +19,7 @@
 
 ## Install
 
-1. [Download the zip](https://github.com/kitsugeteam/sonic-battle-hd/releases/latest/download/Sonic-Battle-HD.zip) and extract the whole folder anywhere you like, except in *Program Files*.
+1. [Download the zip](https://github.com/kitsugeteam/sonic-battle-hd/releases/latest/download/Sonic-Battle-HD.zip) and extract the whole folder. The first time, the game asks where to install itself (anywhere except *Program Files*) and offers a desktop shortcut.
 2. Open `Sonic Battle.exe`.
 3. Choose your own `.gba` file. It is only read: never copied, never changed.
 

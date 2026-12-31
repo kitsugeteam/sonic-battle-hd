@@ -2,7 +2,7 @@
 import json, os
 from commun.dossiers import SAUVEGARDE
 F = SAUVEGARDE / 'options.json'
-DEFAUT = dict(rom='', hd=True, plein_ecran=True, volume=10, boutons='xbox', manette=list(range(8)), langue='en', cherche_maj=True)
+DEFAUT = dict(rom='', hd=True, plein_ecran=True, volume=10, boutons='xbox', manette=list(range(8)), langue='en', cherche_maj=True, installe=False, ailleurs='')
 CHOIX = dict(volume=range(11), boutons=('xbox', 'ps', 'switch'), langue=('fr', 'en', 'de', 'es', 'it', 'ja'))
 
 
