@@ -1,4 +1,4 @@
-<h1 align="center">Sonic Battle HD</h1>
+<h1 align="center">Sonic Battle HD Rematch</h1>
 
 <p align="center">
   <i>Sonic Battle</i> (Game Boy Advance, 2003) on Windows, in HD widescreen, with local multiplayer on a single screen.<br>

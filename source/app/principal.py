@@ -276,7 +276,7 @@ class Principal(Arcade):
             C.titre(d, faute[0] if faute else 'DOSSIER DU JEU', 60, 112, 14, JAUNE, maxi=590); C.petit(d, str(d2), 60, 154, BLANC, maxi=590)
             for i, t in enumerate((faute[1],) if faute else ('LE JEU RESTE DANS CE DOSSIER.',) if ici else ('TES PARTIES ET TES RÉGLAGES SUIVENT LE JEU.', "ENSUITE, TU POURRAS EFFACER L'ANCIEN DOSSIER.")): C.petit(d, t, 60, 192 + 30 * i, BLANC, n=10, maxi=590)
             s.ligne(d, 60, 276, 560, 'CHANGER DE DOSSIER', k == 0, 57); s.ligne(d, 60, 346, 560, 'RACCOURCI SUR LE BUREAU', k == 1, 57, valeur='OUI' if bur else 'NON'); s.ligne(d, 60, 416, 560, 'VALIDER' if ici else 'INSTALLER', k == 2, 57)
-            C.entete(d, 'INSTALLATION', 'SONIC BATTLE'); C.bas(d, ('A', 'CHOISIR'), ('B', 'RETOUR' if retour else 'PAS MAINTENANT')); yield d
+            C.entete(d, 'INSTALLATION', 'SONIC BATTLE HD REMATCH'); C.bas(d, ('A', 'CHOISIR'), ('B', 'RETOUR' if retour else 'PAS MAINTENANT')); yield d
             v = ('DOWN' in s.neuf) - ('UP' in s.neuf)
             if v: k = (k + v) % 3; s.joue('move')
             elif s.neuf & NON: s.joue('retour'); fini(); return
@@ -326,7 +326,7 @@ class Principal(Arcade):
             d = s.d; s.mur(d, C.VERT if not faute else C.BLEU if neuf else C.ROUGE); s.grand(d, 'tails', 800, H - 30)
             C.zone(d, (24, 84, 660, 246), force=160); C.titre(d, faute[0] if faute else 'TROUVÉE', 60, 132, 14, JAUNE, maxi=590); C.petit(d, faute[1] if faute else Path(s.o['rom']).name, 60, 178, BLANC, maxi=590)
             C.petit(d, 'IL FAUT TA COPIE DE SONIC BATTLE, VERSION EUROPÉENNE.', 60, 240, BLANC, n=10, maxi=590); C.petit(d, 'ELLE EST SEULEMENT LUE : NI COPIÉE, NI MODIFIÉE.', 60, 276, BLANC, n=10, maxi=590)
-            s.ligne(d, 60, 366, 480, 'CHOISIR LE FICHIER', True, 63); C.entete(d, 'TA CARTOUCHE', 'SONIC BATTLE'); C.bas(d, ('A', 'CHOISIR'), ('B', 'RETOUR')); yield d
+            s.ligne(d, 60, 366, 480, 'CHOISIR LE FICHIER', True, 63); C.entete(d, 'TA CARTOUCHE', 'SONIC BATTLE HD REMATCH'); C.bas(d, ('A', 'CHOISIR'), ('B', 'RETOUR')); yield d
             f = None
             if s.depose: f, s.depose = s.depose, None
             elif s.neuf & NON: s.joue('retour'); s.ecran = retour or s.menu; return
@@ -359,7 +359,7 @@ class Principal(Arcade):
             for i, (t, v) in enumerate(R):
                 s.ligne(d, 36, 66 + i * 42, 585, t, i == k, 39, valeur=v)
                 if i == k and (i < 5 or i == 7): C.eclair(d, 372, 85 + i * 42, True); C.eclair(d, 606, 85 + i * 42, False)
-            C.entete(d, 'OPTIONS', 'SONIC BATTLE'); C.bas(d, ('A', 'CHANGER'), ('B', 'RETOUR')); s.avis(d); yield d
+            C.entete(d, 'OPTIONS', 'SONIC BATTLE HD REMATCH'); C.bas(d, ('A', 'CHANGER'), ('B', 'RETOUR')); s.avis(d); yield d
             v = ('DOWN' in s.neuf) - ('UP' in s.neuf); w = ('RIGHT' in s.neuf) - ('LEFT' in s.neuf) or bool(s.neuf & OK)
             if v: k = (k + v) % len(R); s.joue('move')
             elif s.neuf & NON: s.joue('retour'); s.garder(); s.ecran = s.menu; return
@@ -490,5 +490,5 @@ if __name__ == '__main__':
         Principal().tourner()
     except Exception:
         noter(traceback.format_exc())
-        __import__('ctypes').windll.user32.MessageBoxW(None, "Sonic Battle had to stop.\nDetails are in saves\\errors.txt.", 'Sonic Battle', 0x10)
+        __import__('ctypes').windll.user32.MessageBoxW(None, "Sonic Battle HD Rematch had to stop.\nDetails are in saves\\errors.txt.", 'Sonic Battle HD Rematch', 0x10)
         raise SystemExit(1)

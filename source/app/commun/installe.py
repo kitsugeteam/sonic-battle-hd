@@ -35,7 +35,7 @@ def bureau():
 
 
 def raccourci(dossier):
-    """« Sonic Battle HD » sur le bureau, vers ce dossier."""
+    """« Sonic Battle HD Rematch » sur le bureau, vers ce dossier."""
     exe = Path(dossier) / EXE; f = bureau() / f'{NOM}.lnk'; m = _creer('{00021401-0000-0000-C000-000000000046}', '{000214F9-0000-0000-C000-000000000046}')
     try:
         for n, t in ((20, str(exe)), (9, str(dossier)), (7, NOM)): _appel(m, n, (W,), t)

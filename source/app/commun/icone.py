@@ -2,7 +2,7 @@
 import ctypes as c, os
 from commun.dossiers import RACINE
 P, U, W = c.c_void_p, c.c_uint, c.c_wchar_p
-NOM, ID = 'Sonic Battle HD', 'KitsugeTeam.SonicBattleHD'
+NOM, ID = 'Sonic Battle HD Rematch', 'KitsugeTeam.SonicBattleHD'
 
 
 def avant():
@@ -22,7 +22,7 @@ def fenetre():
     l = []; F = c.WINFUNCTYPE(c.c_int, P, P); u = c.WinDLL('user32'); u.GetWindowTextW.argtypes = [P, W, c.c_int]
     def f(h, _):
         t = c.create_unicode_buffer(64); u.GetWindowTextW(h, t, 64)
-        if t.value == 'Sonic Battle': l.append(h)
+        if t.value == NOM: l.append(h)
         return 1
     u.EnumThreadWindows(c.windll.kernel32.GetCurrentThreadId(), F(f), None); return l[0] if l else None
 

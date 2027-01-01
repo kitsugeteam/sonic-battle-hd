@@ -38,7 +38,7 @@ class Battle:
                     if h.t % 1 < .7: C.ecusson(d, 'A', x + 176, y + 90)
                     C.petit(d, 'OU Z AU CLAVIER', x + 36, y + 126, n=10)
             if nb: C.petit(d, f'JOUEUR 1 : A POUR COMMENCER ' + ('SEUL' if nb == 1 else f'À {nb}'), L // 2, 474, BLANC, 'c')
-            C.entete(d, 'QUI JOUE ?', 'SONIC BATTLE'); C.bas(d, ('A', 'REJOINDRE'), ('B', 'RETOUR')); yield d
+            C.entete(d, 'QUI JOUE ?', 'SONIC BATTLE HD REMATCH'); C.bas(d, ('A', 'REJOINDRE'), ('B', 'RETOUR')); yield d
             if s.absent(): m.joueurs = [a for a in m.joueurs if a is not None and a in m.tenus]; m.joueurs += [None] * (4 - len(m.joueurs)); depart = None
             for a, n in m.neufs.items():
                 if n & OK and a not in m.joueurs and None in m.joueurs: m.joueurs[m.joueurs.index(None)] = a; h.joue('ok'); depart = h.t + .6 if None not in m.joueurs else None
@@ -116,7 +116,7 @@ class Battle:
                 if i < s.n: h.au_repos(d, s.persos[i], cx, 446, bool(e and e[i]) or not e and i >= s.nb / 2, 2, i * 1.3)
                 else: C.titre(d, '?', cx, 400, 30, BLANC, 'c')
                 C.petit(d, s.qui(i), cx, 466, vif(CJ[i] if not e else (CJ[1], CJ[0])[e[i]]) if e or i < s.n else BLANC, 'c')
-            C.entete(d, 'LE COMBAT', 'SONIC BATTLE'); C.bas(d, ('A', 'COMBATTRE'), ('B', 'RETOUR')); yield d
+            C.entete(d, 'LE COMBAT', 'SONIC BATTLE HD REMATCH'); C.bas(d, ('A', 'COMBATTRE'), ('B', 'RETOUR')); yield d
             if s.absent(): return s.rejoindre
             n = s.m.neuf_tous(); v = ('RIGHT' in n) - ('LEFT' in n)
             if n & {'UP', 'DOWN'}: k = (k + ('DOWN' in n) - ('UP' in n)) % 6; h.joue('move')

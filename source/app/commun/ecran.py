@@ -12,7 +12,7 @@ class Screen:
     """Affichage par la carte graphique, synchronise avec l'ecran."""
     def __init__(self, full=False):
         icone.avant()
-        self.win = pg.Window('Sonic Battle', (1280, 720), resizable=True)
+        self.win = pg.Window('Sonic Battle HD Rematch', (1280, 720), resizable=True)
         icone.poser()
         self.full = full
         if full:
