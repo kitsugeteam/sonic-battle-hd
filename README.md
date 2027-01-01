@@ -1,3 +1,5 @@
+<p align="center"><img src="images/logo.png" alt="Sonic Battle HD Rematch logo" width="420"></p>
+
 <h1 align="center">Sonic Battle HD Rematch</h1>
 
 <p align="center">
