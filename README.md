@@ -9,6 +9,9 @@
   <a href="https://github.com/kitsugeteam/sonic-battle-hd/releases/latest/download/Sonic-Battle-HD.zip"><b>⬇ Download for Windows</b></a> (74 MB)
 </p>
 
+The original game runs in a built-in emulator, [mGBA](https://mgba.io). Around it, we built the HD widescreen display, the menus and the local multiplayer. It is not a port or a recompilation.<br>
+*Le jeu d'origine tourne dans un émulateur intégré, mGBA. Autour, nous avons créé l'affichage HD en écran large, les menus et le multijoueur local. Ce n'est ni un portage ni une recompilation.*
+
 > You need your own copy of **Sonic Battle, European version** (`.gba` file). The game is not included.<br>
 > *Il faut votre propre copie de Sonic Battle, version européenne. Le jeu n'est pas fourni.*
 
